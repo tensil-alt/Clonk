@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>밀치기 떨구기</title>
+<meta name="claude:search" content="귀여운 원통 캐릭터를 원형 플랫폼 밖으로 밀어 떨어뜨리는 3D 1인칭 대전 게임. 칼, 활, 폭탄, 방패를 골라 쓰며, 봇과 연습하거나 방 코드로 다른 기기와 최대 4인이 겨룬다. 낙하 난투, 링아웃 PvP.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:100%;height:100%;overflow:hidden;background:#a9d8ff;font-family:system-ui,-apple-system,"Apple SD Gothic Neo","Noto Sans KR",sans-serif;color:#2b2f45;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+canvas#c{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:block}
+button{font:inherit;font-weight:700;border:0;border-radius:12px;padding:10px 16px;background:#5b6cff;color:#fff;cursor:pointer;touch-action:manipulation}
+button.sub{background:#e6e8f5;color:#2b2f45}
+button:disabled{opacity:.4;cursor:default}
+input{font:inherit;font-size:20px;font-weight:700;letter-spacing:.2em;text-align:center;width:120px;border:2px solid #cfd3ec;border-radius:12px;padding:7px;user-select:text;-webkit-user-select:text}
+.screen{position:fixed;inset:0;display:none;align-items:center;justify-content:center;padding:10px;z-index:20}
+.screen.on{display:flex}
+.card{background:rgba(255,255,255,.95);border-radius:20px;padding:18px 20px;width:min(440px,100%);max-height:100%;overflow:auto;text-align:center;box-shadow:0 12px 40px rgba(30,40,90,.25)}
+h1{font-size:26px;margin-bottom:4px}
+.row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:10px}
+.note{font-size:12.5px;line-height:1.6;color:#666c8a;margin-top:10px}
+.err{color:#d6335c;font-size:13px;min-height:18px;margin-top:8px;font-weight:700}
+#code{font-size:44px;font-weight:900;letter-spacing:.25em}
+table{width:100%;border-collapse:collapse;margin-top:8px}
+td,th{padding:5px;border-bottom:1px solid #e6e8f5;font-size:14px}
+.dot{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+#hud{position:fixed;inset:0;pointer-events:none;display:none;z-index:10}
+#hud.on{display:block}
+#cross{position:absolute;left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:#fff;box-shadow:0 0 0 1.5px #2b2f45}
+#hpbox{position:absolute;left:50%;top:10px;transform:translateX(-50%);width:min(240px,40vw);height:20px;background:rgba(43,47,69,.45);border-radius:10px;overflow:hidden}
+#hpfill{height:100%;background:#4cd27a;width:100%}
+#hptext{position:absolute;inset:0;text-align:center;font-size:12px;line-height:20px;color:#fff;font-weight:800}
+#list{position:absolute;left:10px;top:10px;font-size:12.5px;font-weight:700;background:rgba(255,255,255,.7);border-radius:10px;padding:6px 9px;line-height:1.7}
+#slots{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);display:flex;gap:6px}
+.slot{pointer-events:auto;position:relative;width:54px;height:50px;border-radius:12px;background:rgba(255,255,255,.82);text-align:center;font-weight:800;font-size:14px;padding-top:8px;overflow:hidden;border:3px solid transparent;touch-action:none}
+.slot small{display:block;font-size:10px;color:#777d99}
+.slot.sel{border-color:#5b6cff;background:#fff}
+.slot i{position:absolute;left:0;bottom:0;width:100%;background:rgba(43,47,69,.35);height:0}
+#msg{position:absolute;left:0;right:0;top:26%;text-align:center;font-size:34px;font-weight:900;color:#fff;text-shadow:0 2px 0 #2b2f45,0 0 12px rgba(43,47,69,.6)}
+#feed{position:absolute;left:0;right:0;top:40px;text-align:center;font-size:13px;font-weight:800;color:#fff;text-shadow:0 1px 3px #2b2f45}
+#flash{position:absolute;inset:0;box-shadow:inset 0 0 90px 30px rgba(255,40,80,.8);opacity:0}
+#leave{position:absolute;right:10px;top:10px;pointer-events:auto;padding:6px 10px;font-size:12px;background:rgba(255,255,255,.75);color:#2b2f45}
+#atk,#stick,#knob{display:none;position:absolute;border-radius:50%}
+.touch #atk{display:block;pointer-events:auto;right:22px;bottom:70px;width:92px;height:92px;background:rgba(91,108,255,.75);color:#fff;font-weight:900;text-align:center;line-height:92px;touch-action:none}
+.touch #slots{bottom:6px}
+#stick{width:110px;height:110px;margin:-55px;background:rgba(255,255,255,.3);border:2px solid #fff}
+#knob{width:48px;height:48px;margin:-24px;background:rgba(255,255,255,.85)}
+#hint{position:absolute;left:0;right:0;bottom:70px;text-align:center;font-size:12px;font-weight:700;color:#fff;text-shadow:0 1px 3px #2b2f45}
+.touch #hint{display:none}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="hud">
+  <div id="flash"></div><div id="cross"></div>
+  <div id="hpbox"><div id="hpfill"></div><div id="hptext">100</div></div>
+  <div id="list"></div><div id="feed"></div><div id="msg"></div>
+  <div id="hint">화면 클릭: 마우스 잠금 · WASD 이동 · 1~4 무기 · 좌클릭 사용 · Esc 해제</div>
+  <div id="slots"></div>
+  <div id="atk">사용</div><div id="stick"></div><div id="knob"></div>
+  <button id="leave">나가기</button>
+</div>
+
+<div class="screen on" id="menu"><div class="card">
+  <h1>밀치기 떨구기</h1>
+  <p class="note" style="margin-top:0">상대를 밀어 플랫폼 밖으로 떨어뜨리세요. HP가 0이 돼도 탈락!</p>
+  <div class="row"><button id="bHost">방 만들기</button></div>
+  <div class="row"><input id="inCode" inputmode="numeric" maxlength="4" placeholder="코드" aria-label="방 코드"><button id="bJoin">참가</button></div>
+  <div class="row"><button class="sub" id="bSolo1">봇 1명과 연습</button><button class="sub" id="bSolo3">봇 3명 난투</button></div>
+  <div class="err" id="err"></div>
+  <p class="note">PC: WASD 이동 · 마우스 시점 · 1~4 무기 · 좌클릭<br>폰: 왼쪽 드래그 이동 · 오른쪽 드래그 시점 · 사용 버튼 (가로 화면 권장)<br>칼 10 · 활 8 · 폭탄 25(나도 맞음) · 방패(누르는 동안 밀림 1/3)</p>
+</div></div>
+
+<div class="screen" id="lobby"><div class="card">
+  <p class="note" style="margin:0">방 코드 (상대 기기에 입력)</p>
+  <div id="code">----</div>
+  <div id="members"></div>
+  <p class="note" id="lobbyNote"></p>
+  <div class="row"><button id="bStart">시작</button><button class="sub" id="bQuit">나가기</button></div>
+</div></div>
+
+<div class="screen" id="result"><div class="card">
+  <h1 id="rTitle">결과</h1>
+  <table id="rTable"></table>
+  <p class="note" id="rNote"></p>
+  <div class="row"><button id="bNext">다음 라운드</button><button class="sub" id="bQuit2">나가기</button></div>
+</div></div>
+
+<script>
+'use strict';
+/* ───────── 설정값: 밸런스는 여기서 조절 ───────── */
+const R = 15;              // 플랫폼 반지름
+const PR = 0.6, PH = 1.6, EYE = 1.35;
+const SPEED = 7, ACC = 14, DRAG = 1.2, GRAV = 22, STUN = 0.4;
+const WEAPONS = [
+  {name:'칼',   cd:0.6, dmg:10, kb:13},
+  {name:'활',   cd:1.0, dmg:8,  kb:7},
+  {name:'폭탄', cd:3.0, dmg:25, kb:22, fuse:2, radius:5},
+  {name:'방패', cd:0.5, dmg:0,  kb:0}
+];
+const NAMES = ['분홍','하늘','민트','노랑'];
+const HEX = ['#ff8fb4','#6fbcff','#63d99a','#ffc93c'];
+const RGB = [[1,.60,.74],[.50,.76,1],[.52,.90,.68],[1,.82,.36]];
+const BOXES = [ // x, z, 가로, 세로, 높이
+  [0,0,2.4,2.4,3], [7,4,3.2,1.2,1.7], [-6,-6,1.2,3.2,1.7], [-7,6,2,2,1.2], [6,-7,2,2,2.2]
+].map(([x,z,w,d,h]) => ({x,z,w,d,h}));
+const PREFIX = 'knockoff-club-v1-';
+
+/* ───────── 게임 규칙 (방장 기기에서만 계산) ───────── */
+const clamp = (v,a,b) => v < a ? a : v > b ? b : v;
+const fwd3 = (yaw,pitch) => [-Math.sin(yaw)*Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw)*Math.cos(pitch)];
+
+function newGame(ids) {
+  const angles = [Math.PI/2, -Math.PI/2, 0, Math.PI];
+  const G = {time:0, countdown:3, players:[], arrows:[], bombs:[], events:[], outs:[], endT:0};
+  ids.forEach((id,i) => {
+    const x = Math.cos(angles[i])*10, z = Math.sin(angles[i])*10;
+    G.players.push({id, x, y:0, z, vx:0, vy:0, vz:0, yaw:Math.atan2(x,z), pitch:0, w:0, shield:false,
+      cd:[0,0,0,0], hp:100, alive:true, ground:true, stun:0, lastClicks:null});
+  });
+  return G;
+}
+
+function pushOutOfBoxes(o, r, bounce) {
+  for (const b of BOXES) {
+    if (o.y > b.h || o.y < -1) continue;
+    const x0=b.x-b.w/2, x1=b.x+b.w/2, z0=b.z-b.d/2, z1=b.z+b.d/2;
+    const cx = clamp(o.x,x0,x1), cz = clamp(o.z,z0,z1);
+    let nx = o.x-cx, nz = o.z-cz, d = Math.hypot(nx,nz);
+    if (d >= r) continue;
+    if (d > 1e-6) { nx/=d; nz/=d; o.x = cx+nx*r; o.z = cz+nz*r; }
+    else {
+      const s = [o.x-x0, x1-o.x, o.z-z0, z1-o.z], m = s.indexOf(Math.min(...s));
+      nx = m===0?-1:m===1?1:0; nz = m===2?-1:m===3?1:0;
+      if (nx) o.x = nx<0 ? x0-r : x1+r; else o.z = nz<0 ? z0-r : z1+r;
+    }
+    const vn = o.vx*nx + o.vz*nz;
+    if (vn < 0) { o.vx -= (1+bounce)*vn*nx; o.vz -= (1+bounce)*vn*nz; }
+  }
+}
+const inBox = (x,y,z) => BOXES.some(b => y < b.h && y > -.5 && Math.abs(x-b.x) < b.w/2 && Math.abs(z-b.z) < b.d/2);
+
+function eliminate(G, p, why) {
+  if (!p.alive) return;
+  p.alive = false; p.shield = false; p.hp = 0;
+  G.outs.push({id:p.id, time:G.time});
+  G.events.push({t:'out', id:p.id, why});
+}
+
+function damage(G, p, by, w, dx, dz, scale) {
+  const m = p.shield ? 1/3 : 1, kb = WEAPONS[w].kb * scale * m;
+  p.vx += dx*kb; p.vz += dz*kb; p.vy += Math.min(4, kb*.25);
+  p.stun = STUN * m;
+  p.hp = Math.max(0, p.hp - WEAPONS[w].dmg);
+  G.events.push({t:'hit', id:p.id, by, dmg:WEAPONS[w].dmg, block:p.shield});
+  if (p.hp <= 0) eliminate(G, p, 'hp');
+}
+
+function attack(G, p) {
+  const w = p.w; p.cd[w] = WEAPONS[w].cd;
+  const f = fwd3(p.yaw, p.pitch);
+  if (w === 0) {
+    G.events.push({t:'swing', id:p.id});
+    const hx = -Math.sin(p.yaw), hz = -Math.cos(p.yaw);
+    for (const o of G.players) {
+      if (o === p || !o.alive || Math.abs(o.y-p.y) > 1.5) continue;
+      const dx = o.x-p.x, dz = o.z-p.z, d = Math.hypot(dx,dz) || 1e-6;
+      if (d > 2.9 || (dx*hx+dz*hz)/d < 0.57) continue;
+      let blocked = false;
+      for (let i=1;i<8;i++) if (inBox(p.x+dx*i/8, p.y+.8, p.z+dz*i/8)) blocked = true;
+      if (!blocked) damage(G, o, p.id, 0, dx/d, dz/d, 1);
+    }
+  } else if (w === 1) {
+    G.events.push({t:'shot', id:p.id});
+    G.arrows.push({x:p.x, y:p.y+EYE-.15, z:p.z, vx:f[0]*34, vy:f[1]*34, vz:f[2]*34, owner:p.id, life:1.4});
+  } else if (w === 2) {
+    G.events.push({t:'shot', id:p.id});
+    G.bombs.push({x:p.x+f[0]*.7, y:p.y+EYE-.3, z:p.z+f[2]*.7,
+      vx:f[0]*9+p.vx*.5, vy:f[1]*9+3.5, vz:f[2]*9+p.vz*.5, owner:p.id, fuse:WEAPONS[2].fuse});
+  }
+}
+
+const NOINPUT = {f:0, r:0, yaw:0, pitch:0, w:0, held:false, clicks:0};
+
+function stepGame(G, inputs, dt) {
+  G.time += dt;
+  G.countdown = Math.max(0, G.countdown - dt);
+  const frozen = G.countdown > 0;
+  for (const p of G.players) {
+    if (!p.alive) { if (p.y > -30) { p.vy -= GRAV*dt; p.y = p.ground ? p.y : p.y + p.vy*dt; } continue; }
+    const inp = inputs[p.id] || NOINPUT;
+    if (inputs[p.id]) { p.yaw = inp.yaw; p.pitch = inp.pitch; }
+    for (let i=0;i<4;i++) p.cd[i] = Math.max(0, p.cd[i]-dt);
+    p.stun = Math.max(0, p.stun-dt);
+    if (inp.w !== p.w) { if (p.shield) p.cd[3] = WEAPONS[3].cd; p.shield = false; p.w = inp.w; }
+    const want = !frozen && p.w === 3 && inp.held && (p.shield || p.cd[3] <= 0);
+    if (p.shield && !want) p.cd[3] = WEAPONS[3].cd;
+    p.shield = want;
+    const clicked = p.lastClicks !== null && inp.clicks !== p.lastClicks;
+    p.lastClicks = inp.clicks;
+    if (!frozen && p.w < 3 && (inp.held || clicked) && p.cd[p.w] <= 0) attack(G, p);
+
+    // 이동: 가속 + 약한 마찰 = 강한 관성
+    let mx = 0, mz = 0;
+    if (!frozen) {
+      mx = -Math.sin(p.yaw)*inp.f + Math.cos(p.yaw)*inp.r;
+      mz = -Math.cos(p.yaw)*inp.f - Math.sin(p.yaw)*inp.r;
+    }
+    const len = Math.hypot(mx,mz);
+    if (len > .01) {
+      const dx = mx/len, dz = mz/len;
+      const ctl = (p.ground ? 1 : .35) * (p.stun > 0 ? .25 : 1);
+      const add = Math.min(ACC*ctl*Math.min(1,len)*dt, Math.max(0, SPEED - (p.vx*dx + p.vz*dz)));
+      p.vx += dx*add; p.vz += dz*add;
+    }
+    const k = Math.exp(-(p.ground ? DRAG : .25)*dt);
+    p.vx *= k; p.vz *= k;
+    p.vy -= GRAV*dt;
+    p.x += p.vx*dt; p.y += p.vy*dt; p.z += p.vz*dt;
+    pushOutOfBoxes(p, PR, .35);
+    const dist = Math.hypot(p.x,p.z);
+    p.ground = false;
+    if (p.y <= 0) {
+      if (dist <= R && p.y > -.6) { p.y = 0; p.vy = 0; p.ground = true; }
+      else if (dist < R+PR && p.y <= -.6) { const s = (R+PR)/(dist||1); p.x *= s; p.z *= s; }
+    }
+    if (p.y < -9) eliminate(G, p, 'fall');
+  }
+
+  // 몸끼리 부딪힘
+  const ps = G.players.filter(p => p.alive);
+  for (let i=0;i<ps.length;i++) for (let j=i+1;j<ps.length;j++) {
+    const a = ps[i], b = ps[j];
+    let nx = b.x-a.x, nz = b.z-a.z, d = Math.hypot(nx,nz);
+    if (d >= PR*2 || Math.abs(a.y-b.y) > PH) continue;
+    if (d < 1e-6) { nx = 1; nz = 0; d = 1; } else { nx/=d; nz/=d; }
+    const o = (PR*2 - Math.hypot(b.x-a.x,b.z-a.z))/2;
+    a.x -= nx*o; a.z -= nz*o; b.x += nx*o; b.z += nz*o;
+    const vn = (b.vx-a.vx)*nx + (b.vz-a.vz)*nz;
+    if (vn < 0) { const im = -vn*.75; a.vx -= nx*im; a.vz -= nz*im; b.vx += nx*im; b.vz += nz*im; }
+  }
+
+  // 화살
+  G.arrows = G.arrows.filter(a => {
+    const ox = a.x, oz = a.z, oy = a.y;
+    a.x += a.vx*dt; a.y += a.vy*dt; a.z += a.vz*dt; a.life -= dt;
+    const sx = a.x-ox, sz = a.z-oz, L = sx*sx+sz*sz || 1e-9;
+    for (const p of G.players) {
+      if (!p.alive || p.id === a.owner) continue;
+      const t = clamp(((p.x-ox)*sx + (p.z-oz)*sz)/L, 0, 1);
+      const y = oy + (a.y-oy)*t;
+      if (Math.hypot(ox+sx*t-p.x, oz+sz*t-p.z) < PR+.15 && y > p.y-.1 && y < p.y+PH+.3) {
+        const h = Math.hypot(a.vx,a.vz) || 1;
+        damage(G, p, a.owner, 1, a.vx/h, a.vz/h, 1);
+        return false;
+      }
+    }
+    if (inBox(a.x,a.y,a.z) || inBox((ox+a.x)/2,(oy+a.y)/2,(oz+a.z)/2)) return false;
+    if (a.y < 0 && a.y > -1.5 && Math.hypot(a.x,a.z) < R) return false;
+    return a.life > 0;
+  });
+
+  // 폭탄
+  G.bombs = G.bombs.filter(b => {
+    b.vy -= GRAV*dt; b.x += b.vx*dt; b.y += b.vy*dt; b.z += b.vz*dt; b.fuse -= dt;
+    if (b.y < .35 && b.y > -.5 && b.vy <= 0 && Math.hypot(b.x,b.z) <= R) {
+      b.y = .35; b.vy = b.vy < -2 ? -b.vy*.35 : 0;
+      const k = Math.exp(-3*dt); b.vx *= k; b.vz *= k;
+    }
+    pushOutOfBoxes(b, .35, .5);
+    if (b.fuse <= 0) {
+      const W = WEAPONS[2];
+      G.events.push({t:'boom', x:b.x, y:b.y, z:b.z});
+      for (const p of G.players) {
+        if (!p.alive) continue;
+        const dx = p.x-b.x, dz = p.z-b.z, h = Math.hypot(dx,dz);
+        const d = Math.hypot(h, p.y+.8-b.y);
+        if (d > W.radius) continue;
+        const nx = h > .05 ? dx/h : Math.sin(p.yaw), nz = h > .05 ? dz/h : Math.cos(p.yaw);
+        damage(G, p, b.owner, 2, nx, nz, 1 - .5*d/W.radius);
+      }
+      return false;
+    }
+    return b.y > -12;
+  });
+
+  if (G.players.length > 1 && G.players.filter(p => p.alive).length <= 1) G.endT += dt;
+}
+
+/* 탈락 순 점수: 나보다 먼저 탈락한 사람 수 */
+function ranking(G) {
+  return G.players.map(p => {
+    const mine = G.outs.find(o => o.id === p.id);
+    const pts = G.outs.filter(o => o.id !== p.id && (!mine || o.time < mine.time)).length;
+    return {id:p.id, pts, alive:p.alive};
+  }).sort((a,b) => b.pts - a.pts);
+}
+
+function botInput(G, bot, mem, dt) {
+  const me = G.players.find(p => p.id === bot);
+  const inp = {f:0, r:0, yaw:me.yaw, pitch:0, w:0, held:false, clicks:mem.clicks};
+  let best = null, bd = 1e9;
+  for (const o of G.players) if (o !== me && o.alive) {
+    const d = Math.hypot(o.x-me.x, o.z-me.z); if (d < bd) { bd = d; best = o; }
+  }
+  if (!best) return inp;
+  mem.wait -= dt;
+  const aim = Math.atan2(-(best.x-me.x), -(best.z-me.z));
+  const diff = Math.atan2(Math.sin(aim-me.yaw), Math.cos(aim-me.yaw));
+  inp.yaw = me.yaw + clamp(diff, -3.5*dt, 3.5*dt);
+  inp.w = bd > 9 ? 1 : 0;
+  const solid = (x,z) => BOXES.some(b => Math.abs(x-b.x) < b.w/2+PR && Math.abs(z-b.z) < b.d/2+PR);
+  let seen = true;
+  for (let i=1;i<12;i++) if (inBox(me.x+(best.x-me.x)*i/12, .8, me.z+(best.z-me.z)*i/12)) seen = false;
+  let wx = best.x-me.x, wz = best.z-me.z;
+  if (Math.hypot(me.x + me.vx*.8, me.z + me.vz*.8) > R-3) { wx = -me.x; wz = -me.z; }
+  else if (bd < 2 && seen) { wx = 0; wz = 0; }
+  const l = Math.hypot(wx,wz);
+  if (l > .1) {
+    wx/=l; wz/=l;
+    // 앞이 막혔으면 같은 방향으로 각도를 틀어 돌아감
+    mem.turn = mem.turn || (bot % 2 ? 1 : -1);
+    for (const off of [0, .6, 1.2, 1.8, 2.4]) {
+      const a = off*mem.turn, x = wx*Math.cos(a) - wz*Math.sin(a), z = wx*Math.sin(a) + wz*Math.cos(a);
+      if (![.5,1.2,2].some(d => solid(me.x+x*d, me.z+z*d))) { wx = x; wz = z; break; }
+    }
+    inp.f = (-Math.sin(inp.yaw)*wx - Math.cos(inp.yaw)*wz)*.8;
+    inp.r = ( Math.cos(inp.yaw)*wx - Math.sin(inp.yaw)*wz)*.8;
+  }
+  if (mem.wait <= 0 && seen && Math.abs(diff) < .3 && (bd < 2.8 || (inp.w === 1 && bd < 24))) {
+    inp.clicks = ++mem.clicks; mem.wait = inp.w ? 2.2 : 1.1 + Math.random()*.6;
+  }
+  return inp;
+}
+
+/* ───────── 통신 ───────── */
+function loadPeer() {
+  if (window.Peer) return Promise.resolve();
+  const load = src => new Promise((ok,no) => {
+    const s = document.createElement('script'); s.src = src; s.onload = ok;
+    s.onerror = () => { s.remove(); no(new Error('load')); }; document.head.appendChild(s);
+  });
+  return load('https://unpkg.com/peerjs@1.5.5/dist/peerjs.min.js')
+    .catch(() => load('https://cdn.jsdelivr.net/npm/peerjs@1.5.5/dist/peerjs.min.js'));
+}
+const LOCALNET = location.hash === '#localnet'; // 개발 검증용: 같은 브라우저의 탭끼리 연결
+
+function hostRoom(code, h) {
+  if (LOCALNET) {
+    const ch = new BroadcastChannel(PREFIX+code), conns = new Map();
+    ch.onmessage = ({data:m}) => {
+      if (m.to !== 'host') return;
+      if (m.k === 'connect') {
+        const c = {send:msg => ch.postMessage({to:m.from, k:'data', msg}), close:() => ch.postMessage({to:m.from, k:'close'})};
+        conns.set(m.from, c); ch.postMessage({to:m.from, k:'accept'}); h.join(c);
+      } else if (conns.has(m.from)) { if (m.k === 'data') h.data(conns.get(m.from), m.msg); else h.leave(conns.get(m.from)); }
+    };
+    setTimeout(h.open, 0);
+    return {close:() => { conns.forEach(c => c.close()); ch.close(); }};
+  }
+  const peer = new Peer(PREFIX+code);
+  peer.on('open', () => h.open());
+  peer.on('connection', c => {
+    const conn = {send:m => { if (c.open) c.send(m); }, close:() => c.close()};
+    c.on('open', () => h.join(conn));
+    c.on('data', d => h.data(conn, d));
+    c.on('close', () => h.leave(conn));
+    c.on('error', () => h.leave(conn));
+  });
+  peer.on('error', e => h.error(e.type));
+  peer.on('disconnected', () => { if (!peer.destroyed) peer.reconnect(); });
+  return {close:() => peer.destroy()};
+}
+
+function joinRoom(code, h) {
+  if (LOCALNET) {
+    const ch = new BroadcastChannel(PREFIX+code), me = 'g'+Math.random().toString(36).slice(2);
+    const conn = {send:msg => ch.postMessage({to:'host', from:me, k:'data', msg})};
+    ch.onmessage = ({data:m}) => {
+      if (m.to !== me) return;
+      if (m.k === 'accept') h.open(conn); else if (m.k === 'data') h.data(m.msg); else h.close();
+    };
+    ch.postMessage({to:'host', from:me, k:'connect'});
+    return {close:() => { ch.postMessage({to:'host', from:me, k:'close'}); ch.close(); }};
+  }
+  const peer = new Peer();
+  peer.on('open', () => {
+    const c = peer.connect(PREFIX+code, {reliable:true, serialization:'json'});
+    const conn = {send:m => { if (c.open) c.send(m); }};
+    c.on('open', () => h.open(conn));
+    c.on('data', d => h.data(d));
+    c.on('close', () => h.close());
+  });
+  peer.on('error', e => h.error(e.type));
+  return {close:() => peer.destroy()};
+}
+
+/* ───────── 화면·입력 상태 ───────── */
+const $ = id => document.getElementById(id);
+const me = {f:0, r:0, yaw:0, pitch:0, w:0, held:false, clicks:0}; // "내 입력" — 이것만 네트워크로 보냄
+const app = {mode:null, phase:'menu', id:0, room:null, server:null, conns:new Map(), inputs:{}, totals:{},
+  members:[], G:null, round:0, bots:[], botMem:{}, lastMsg:0, code:'', session:0, joinTimer:0};
+let view = {players:new Map(), arrows:[], bombs:[], fx:[], countdown:0, at:0};
+
+function show(phase) {
+  app.phase = phase;
+  for (const s of ['menu','lobby','result']) $(s).classList.toggle('on', s === phase);
+  $('hud').classList.toggle('on', phase === 'play' || phase === 'result');
+  if (phase !== 'play') { me.held = false; if (document.pointerLockElement) document.exitPointerLock(); }
+}
+
+function toMenu(msg) {
+  const old = app.room; app.session++; clearTimeout(app.joinTimer);
+  app.room = null; app.mode = null; app.server = null; app.conns.clear(); app.G = null;
+  app.inputs = {}; app.totals = {}; app.bots = []; app.members = []; app.round = 0; app.id = 0;
+  view = {players:new Map(), arrows:[], bombs:[], fx:[], countdown:0, at:0};
+  $('err').textContent = msg || '';
+  show('menu');
+  if (old) old.close();
+}
+
+function renderLobby() {
+  $('code').textContent = app.code;
+  $('members').innerHTML = app.members.map(i =>
+    `<div><span class="dot" style="background:${HEX[i]}"></span>${NAMES[i]}${i===app.id?' (나)':''}${i===0?' · 방장':''}</div>`).join('');
+  const host = app.mode === 'host';
+  $('bStart').style.display = host ? '' : 'none';
+  $('bStart').disabled = app.members.length < 2;
+  $('lobbyNote').textContent = host
+    ? (app.members.length < 2 ? '상대를 기다리는 중… (최대 4명)' : '모두 들어오면 시작하세요. 이 화면을 켜 두세요.')
+    : '방장이 시작하길 기다리는 중…';
+}
+
+function broadcast(m) { app.conns.forEach(c => c.conn.send(m)); }
+function lobbyChanged() {
+  app.members = [0, ...[...app.conns.keys()]].sort();
+  broadcast({t:'lobby', members:app.members, code:app.code, inRound:app.phase !== 'lobby'});
+  if (app.phase === 'lobby') renderLobby();
+}
+
+function dropGuest(id) {
+  const c = app.conns.get(id); if (!c) return;
+  app.conns.delete(id); delete app.inputs[id]; delete app.totals[id];
+  try { c.conn.close(); } catch (e) {}
+  const p = app.G && app.G.players.find(p => p.id === id);
+  if (p) eliminate(app.G, p, 'left');
+  lobbyChanged();
+}
+
+async function createRoom(tries = 0) {
+  $('err').textContent = '방 만드는 중…';
+  app.mode = 'host'; const sid = ++app.session;
+  try { if (!LOCALNET) await loadPeer(); } catch (e) { return toMenu('통신 라이브러리를 불러오지 못했어요. 인터넷을 확인하세요.'); }
+  if (sid !== app.session) return;
+  const code = String(1000 + Math.floor(Math.random()*9000));
+  app.code = code; app.id = 0;
+  app.room = hostRoom(code, {
+    open: () => { if (sid !== app.session) return; $('err').textContent = ''; show('lobby'); lobbyChanged(); },
+    join: conn => {
+      const id = [1,2,3].find(i => !app.conns.has(i));
+      if (id === undefined) { conn.send({t:'full'}); return; }
+      conn.pid = id; app.conns.set(id, {conn, seen:performance.now()});
+      conn.send({t:'welcome', id}); lobbyChanged();
+    },
+    data: (conn, m) => {
+      const c = app.conns.get(conn.pid);
+      if (!c || c.conn !== conn || !m) return;
+      c.seen = performance.now();
+      if (m.t === 'input') app.inputs[conn.pid] = {
+        f:clamp(+m.f||0,-1,1), r:clamp(+m.r||0,-1,1), yaw:+m.yaw||0, pitch:clamp(+m.pitch||0,-1.45,1.45),
+        w:clamp(m.w|0,0,3), held:!!m.held, clicks:m.clicks|0};
+      if (m.t === 'bye') dropGuest(conn.pid);
+    },
+    leave: conn => { const c = app.conns.get(conn.pid); if (c && c.conn === conn) dropGuest(conn.pid); },
+    error: type => {
+      if (sid !== app.session) return;
+      if (type === 'unavailable-id' && tries < 4) { app.room.close(); createRoom(tries+1); }
+      else if (app.phase === 'menu') toMenu('방을 만들지 못했어요 (' + type + ')');
+    }
+  });
+}
+
+async function enterRoom() {
+  const code = $('inCode').value.trim();
+  if (!/^\d{4}$/.test(code)) { $('err').textContent = '4자리 숫자 코드를 입력하세요.'; return; }
+  $('err').textContent = '연결 중…';
+  if (app.room) { const old = app.room; app.room = null; app.session++; old.close(); }
+  clearTimeout(app.joinTimer);
+  app.mode = 'guest'; app.code = code; app.id = -1; app.server = null;
+  const sid = ++app.session, live = () => sid === app.session;
+  try { if (!LOCALNET) await loadPeer(); } catch (e) { return toMenu('통신 라이브러리를 불러오지 못했어요. 인터넷을 확인하세요.'); }
+  if (!live()) return;
+  app.joinTimer = setTimeout(() => { if (live() && !app.server) toMenu('연결 실패. 코드를 확인하거나 다른 네트워크(핫스팟)로 시도하세요.'); }, 12000);
+  app.room = joinRoom(code, {
+    open: conn => { if (!live()) return; clearTimeout(app.joinTimer); app.server = conn; app.lastMsg = performance.now(); },
+    data: m => { if (live()) onHostMessage(m); },
+    close: () => { if (live()) toMenu('방장과 연결이 끊겼어요.'); },
+    error: type => { if (live() && !app.server) toMenu(type === 'peer-unavailable' ? '그 코드의 방이 없어요.' : '연결 실패 (' + type + ')'); }
+  });
+}
+
+function onHostMessage(m) {
+  app.lastMsg = performance.now();
+  if (m.t === 'full') toMenu('방이 가득 찼어요 (최대 4명).');
+  else if (m.t === 'welcome') { app.id = m.id; show('lobby'); }
+  else if (m.t === 'lobby') { app.members = m.members; app.code = m.code; renderLobby(); if (!m.inRound && app.phase !== 'lobby') show('lobby'); }
+  else if (m.t === 'start') startView(m);
+  else if (m.t === 'state') { if (app.phase !== 'play') show('play'); applyState(m); }
+  else if (m.t === 'result') showResult(m);
+}
+
+/* 방장 / 연습 모드에서 라운드 시작 */
+function startRound() {
+  const ids = app.mode === 'solo' ? [0, ...app.bots] : app.members;
+  if (ids.length < 2) return;
+  app.G = newGame(ids); app.round++;
+  app.botMem = {}; app.bots.forEach(b => app.botMem[b] = {clicks:0, wait:1.5});
+  for (const id in app.inputs) delete app.inputs[id];
+  const msg = {t:'start', round:app.round, yaws:Object.fromEntries(app.G.players.map(p => [p.id, p.yaw]))};
+  broadcast(msg); startView(msg);
+}
+
+function startView(m) {
+  view = {players:new Map(), arrows:[], bombs:[], fx:[], countdown:3, at:performance.now()};
+  if (m.yaws[app.id] !== undefined) { me.yaw = m.yaws[app.id]; me.pitch = 0; }
+  me.held = false; $('feed').textContent = '';
+  show('play');
+}
+
+const rd = v => Math.round(v*100)/100;
+function snapshot() {
+  const G = app.G, s = {t:'state', cd:rd(G.countdown),
+    p:G.players.map(p => [p.id, rd(p.x), rd(p.y), rd(p.z), rd(p.vx), rd(p.vz), rd(p.yaw), p.w, p.shield?1:0, p.hp, p.alive?1:0, p.cd.map(rd)]),
+    a:G.arrows.map(a => [rd(a.x), rd(a.y), rd(a.z), rd(a.vx), rd(a.vy), rd(a.vz)]),
+    b:G.bombs.map(b => [rd(b.x), rd(b.y), rd(b.z), rd(b.fuse)]),
+    e:G.events};
+  G.events = [];
+  return s;
+}
+
+function applyState(s) {
+  view.countdown = s.cd; view.at = performance.now();
+  const seen = new Set();
+  for (const [id,x,y,z,vx,vz,yaw,w,shield,hp,alive,cd] of s.p) {
+    seen.add(id);
+    let p = view.players.get(id);
+    if (!p) { p = {id, x, y, z, ryaw:yaw, swing:0, kick:0}; view.players.set(id, p); }
+    Object.assign(p, {tx:x, ty:y, tz:z, vx, vz, yaw, w, shield, hp, alive, cd});
+  }
+  for (const id of view.players.keys()) if (!seen.has(id)) view.players.delete(id);
+  view.arrows = s.a; view.bombs = s.b;
+  s.e.forEach(onEvent);
+}
+
+let feedT = 0, flashT = 0, hitT = 0, hitText = '';
+function onEvent(e) {
+  const p = view.players.get(e.id);
+  if (e.t === 'swing' && p) p.swing = .25;
+  else if (e.t === 'shot' && p) p.kick = .2;
+  else if (e.t === 'boom') view.fx.push({x:e.x, y:e.y, z:e.z, t:0});
+  else if (e.t === 'hit') {
+    if (e.id === app.id) flashT = e.block ? .2 : .45;
+    else if (e.by === app.id) { hitT = .7; hitText = (e.block ? '방패! -' : '명중! -') + e.dmg; }
+  } else if (e.t === 'out') {
+    const why = e.why === 'fall' ? '낙하' : e.why === 'hp' ? 'HP 0' : '나감';
+    $('feed').textContent = `${NAMES[e.id]} 탈락 (${why})`; feedT = 3;
+  }
+}
+
+function finishRound() {
+  const rows = ranking(app.G).map(r => {
+    app.totals[r.id] = (app.totals[r.id]||0) + r.pts;
+    return {...r, total:app.totals[r.id]};
+  });
+  const msg = {t:'result', rows, round:app.round};
+  broadcast(msg); showResult(msg);
+}
+
+function showResult(m) {
+  const winners = m.rows.filter(r => r.alive);
+  $('rTitle').textContent = winners.length === 1 ? (winners[0].id === app.id ? '승리!' : NAMES[winners[0].id] + ' 승리') : '무승부';
+  $('rTable').innerHTML = `<tr><th>${m.round}라운드</th><th>이번</th><th>누적</th></tr>` + m.rows.map(r =>
+    `<tr><td><span class="dot" style="background:${HEX[r.id]}"></span>${NAMES[r.id]}${r.id===app.id?' (나)':''}</td><td>+${r.pts}</td><td>${r.total}</td></tr>`).join('');
+  const lead = app.mode !== 'guest';
+  $('bNext').style.display = lead ? '' : 'none';
+  $('rNote').textContent = lead ? '점수 = 나보다 먼저 탈락한 사람 수' : '방장이 다음 라운드를 시작하길 기다리는 중…';
+  show('result');
+}
+
+/* 고정 간격 루프: 워커 타이머를 써서 탭이 가려져도 방장 계산이 덜 멈추게 함 */
+let lastTick = performance.now(), accSim = 0, accNet = 0, accSlow = 0;
+function tick() {
+  const now = performance.now(), dt = Math.min(.25, (now-lastTick)/1000); lastTick = now;
+  accNet += dt; accSlow += dt;
+  const sendNow = accNet >= 1/31; if (sendNow) accNet = 0;
+  if (app.mode === 'guest') {
+    if (app.server) {
+      if (sendNow) app.server.send({t:'input', ...me});
+      if (now - app.lastMsg > 8000) toMenu('방장 응답이 없어요.');
+    }
+    return;
+  }
+  if (app.mode === 'host' && accSlow > 1) {
+    accSlow = 0;
+    for (const [id,c] of app.conns) if (now - c.seen > 8000) dropGuest(id);
+    if (app.phase === 'lobby' || app.phase === 'result') broadcast({t:'lobby', members:app.members, code:app.code, inRound:app.phase === 'result'});
+  }
+  if (app.phase !== 'play' || !app.G) return;
+  accSim += dt;
+  while (accSim >= 1/60) {
+    accSim -= 1/60;
+    app.inputs[app.id] = me;
+    for (const b of app.bots) if (app.G.players.find(p => p.id === b && p.alive)) app.inputs[b] = botInput(app.G, b, app.botMem[b], 1/60);
+    stepGame(app.G, app.inputs, 1/60);
+  }
+  const done = app.G.endT > 1.3;
+  if (sendNow || done) { const s = snapshot(); broadcast(s); applyState(s); }
+  if (done) finishRound();
+}
+try {
+  const w = new Worker(URL.createObjectURL(new Blob(['setInterval(()=>postMessage(0),16)'], {type:'text/javascript'})));
+  let alive = false; w.onmessage = () => { alive = true; tick(); };
+  setTimeout(() => { if (!alive) setInterval(tick, 16); }, 600);
+} catch (e) { setInterval(tick, 16); }
+
+/* ───────── 3D 렌더링 (외부 라이브러리 없는 WebGL) ───────── */
+const canvas = $('c');
+const gl = canvas.getContext('webgl', {antialias:true});
+if (!gl) $('err').textContent = '이 기기에서는 WebGL을 쓸 수 없어요.';
+const SKY = [.66,.85,1];
+let loc = {};
+function mesh(tris) { // [x,y,z,nx,ny,nz]*
+  const b = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, b);
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array(tris), gl.STATIC_DRAW);
+  return {b, n:tris.length/6};
+}
+function boxTris() {
+  const t = [];
+  for (const [a,s] of [[0,1],[0,-1],[1,1],[1,-1],[2,1],[2,-1]]) {
+    const u = (a+1)%3, v = (a+2)%3, n = [0,0,0]; n[a] = s;
+    for (const [i,j] of [[-1,-1],[1,-1],[1,1],[-1,-1],[1,1],[-1,1]]) {
+      const p = [0,0,0]; p[a] = s*.5; p[u] = i*.5; p[v] = j*.5; t.push(...p, ...n);
+    }
+  }
+  return t;
+}
+function cylTris(N) { // 반지름 1, y 0~1
+  const t = [];
+  for (let i=0;i<N;i++) {
+    const a = i/N*Math.PI*2, b = (i+1)/N*Math.PI*2;
+    const A = [Math.cos(a), Math.sin(a)], B = [Math.cos(b), Math.sin(b)];
+    const side = (P,y) => t.push(P[0],y,P[1], P[0],0,P[1]);
+    side(A,0); side(B,0); side(B,1); side(A,0); side(B,1); side(A,1);
+    for (const [y,ny] of [[1,1],[0,-1]]) t.push(0,y,0,0,ny,0, A[0],y,A[1],0,ny,0, B[0],y,B[1],0,ny,0);
+  }
+  return t;
+}
+function sphereTris(N, M) {
+  const t = [], pt = (i,j) => {
+    const a = i/N*Math.PI*2, b = j/M*Math.PI - Math.PI/2;
+    const p = [Math.cos(b)*Math.cos(a), Math.sin(b), Math.cos(b)*Math.sin(a)]; return [...p, ...p];
+  };
+  for (let i=0;i<N;i++) for (let j=0;j<M;j++)
+    t.push(...pt(i,j), ...pt(i+1,j), ...pt(i+1,j+1), ...pt(i,j), ...pt(i+1,j+1), ...pt(i,j+1));
+  return t;
+}
+let BOX, CYL, DISC, SPH;
+function initGL() {
+  const sh = (type, src) => { const s = gl.createShader(type); gl.shaderSource(s, src); gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s)); return s; };
+  const pr = gl.createProgram();
+  gl.attachShader(pr, sh(gl.VERTEX_SHADER, `attribute vec3 p,n;uniform mat4 P,V,M;varying vec3 vN;varying float vD;
+    void main(){vec4 e=V*M*vec4(p,1.);vN=mat3(M[0].xyz,M[1].xyz,M[2].xyz)*n;vD=length(e.xyz);gl_Position=P*e;}`));
+  gl.attachShader(pr, sh(gl.FRAGMENT_SHADER, `precision mediump float;uniform vec4 C;uniform float U;uniform vec3 F;varying vec3 vN;varying float vD;
+    void main(){float l=U>.5?1.:.62+.42*max(dot(normalize(vN),normalize(vec3(.4,1.,.25))),0.);
+    float f=smoothstep(45.,120.,vD);gl_FragColor=vec4(mix(C.rgb*l,F,f),C.a);}`));
+  gl.linkProgram(pr); gl.useProgram(pr);
+  for (const k of ['P','V','M','C','U','F']) loc[k] = gl.getUniformLocation(pr, k);
+  loc.p = gl.getAttribLocation(pr, 'p'); loc.n = gl.getAttribLocation(pr, 'n');
+  gl.enableVertexAttribArray(loc.p); gl.enableVertexAttribArray(loc.n);
+  gl.enable(gl.DEPTH_TEST); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+  gl.uniform3fv(loc.F, SKY);
+  BOX = mesh(boxTris()); CYL = mesh(cylTris(24)); DISC = mesh(cylTris(64)); SPH = mesh(sphereTris(16,10));
+}
+if (gl) initGL();
+
+const mul = (a,b) => { const o = new Float32Array(16);
+  for (let c=0;c<4;c++) for (let r=0;r<4;r++) o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+  return o; };
+function trs(x,y,z, sx=1,sy=1,sz=1, yaw=0, pitch=0, roll=0) { // T·Ry·Rx·Rz·S
+  const cy=Math.cos(yaw), sy_=Math.sin(yaw), cx=Math.cos(pitch), sx_=Math.sin(pitch), cz=Math.cos(roll), sz_=Math.sin(roll);
+  return new Float32Array([
+    (cy*cz+sy_*sx_*sz_)*sx, (cx*sz_)*sx, (-sy_*cz+cy*sx_*sz_)*sx, 0,
+    (-cy*sz_+sy_*sx_*cz)*sy, (cx*cz)*sy, (sy_*sz_+cy*sx_*cz)*sy, 0,
+    (sy_*cx)*sz, (-sx_)*sz, (cy*cx)*sz, 0,
+    x, y, z, 1]);
+}
+let bound = null;
+function draw(m, M, color, alpha=1, unlit=0) {
+  if (bound !== m) { gl.bindBuffer(gl.ARRAY_BUFFER, m.b);
+    gl.vertexAttribPointer(loc.p, 3, gl.FLOAT, false, 24, 0); gl.vertexAttribPointer(loc.n, 3, gl.FLOAT, false, 24, 12); bound = m; }
+  gl.uniformMatrix4fv(loc.M, false, M);
+  gl.uniform4f(loc.C, color[0], color[1], color[2], alpha);
+  gl.uniform1f(loc.U, unlit);
+  if (alpha < 1) { gl.enable(gl.BLEND); gl.depthMask(false); }
+  gl.drawArrays(gl.TRIANGLES, 0, m.n);
+  if (alpha < 1) { gl.disable(gl.BLEND); gl.depthMask(true); }
+}
+
+function drawWorld() {
+  draw(DISC, trs(0,-1.6,0, R,1.599,R), [.93,.55,.42]);                    // 몸통 + 가장자리 띠
+  draw(DISC, trs(0,-.02,0, R-.8,.025,R-.8), [.98,.93,.82]);
+  draw(DISC, trs(0,-.015,0, 9.2,.026,9.2), [.88,.80,.68]);
+  draw(DISC, trs(0,-.01,0, 8.8,.027,8.8), [.98,.93,.82]);
+  for (let i=0;i<8;i++) { const a = i*Math.PI/4;
+    draw(BOX, trs(Math.sin(a)*11.5, .012, Math.cos(a)*11.5, .15,.015,5.5, a), [.88,.80,.68]); }
+  draw(DISC, trs(0,-9,0, 6,7.4,6), [.55,.45,.55]);
+  const boxColors = [[.73,.66,.95],[.98,.68,.55],[.55,.82,.80],[.96,.80,.45],[.68,.75,.96]];
+  BOXES.forEach((b,i) => draw(BOX, trs(b.x, b.h/2, b.z, b.w, b.h, b.d), boxColors[i]));
+  for (let i=0;i<14;i++) { const a = i*2.4, r = 26 + (i*7)%30;
+    draw(SPH, trs(Math.cos(a)*r, -18-(i%4)*3, Math.sin(a)*r, 7+(i%3)*2, 2.2, 5), [1,1,1], 1, 1); }
+}
+
+function drawWeapon(base, w, swing, kick, shieldUp) {
+  const at = (x,y,z,sx,sy,sz,yaw,pitch,roll) => mul(base, trs(x,y,z,sx,sy,sz,yaw,pitch,roll));
+  if (w === 0) {
+    const s = swing > 0 ? Math.sin((1-swing/.25)*Math.PI) : 0;
+    const g = mul(base, trs(-s*.45, -s*.1, -s*.15, 1,1,1, s*.9, -s*1.2, s*.6));
+    const part = (x,y,z,sx,sy,sz,c,pitch) => draw(BOX, mul(g, trs(x,y,z,sx,sy,sz,0,pitch)), c);
+    part(0,0,0, .09,.22,.09, [.55,.36,.24], -.4);
+    part(0,.13,-.05, .28,.06,.1, [.98,.80,.30], -.4);
+    part(0,.48,-.2, .09,.66,.035, [.88,.92,1], -.4);
+  } else if (w === 1) {
+    const z = kick*.5;
+    draw(BOX, at(0,.1,z, .06,.44,.06), [.62,.40,.24]);
+    draw(BOX, at(0,.38,z+.07, .05,.22,.05, 0,.6), [.62,.40,.24]);
+    draw(BOX, at(0,-.18,z+.07, .05,.22,.05, 0,-.6), [.62,.40,.24]);
+    draw(BOX, at(0,.1,z+.15, .012,.68,.012), [1,1,1]);
+    if (kick <= 0) draw(BOX, at(0,.1,z-.15, .03,.03,.6), [.35,.38,.5]);
+  } else if (w === 2) {
+    if (kick <= 0) {
+      draw(SPH, at(0,.08,0, .17,.17,.17), [.22,.22,.3]);
+      draw(BOX, at(0,.27,0, .04,.1,.04), [.98,.55,.2]);
+    }
+  } else {
+    const x = shieldUp ? -.35 : .15, y = shieldUp ? -.02 : -.25, s = shieldUp ? 1 : .6;
+    draw(CYL, at(x,y,0, .46*s,.07,.46*s, 0,Math.PI/2), [.56,.66,.95]);
+    draw(SPH, at(x,y,.06, .14*s,.14*s,.09*s), [1,.85,.4]);
+  }
+}
+
+function drawPlayer(p, camYaw) {
+  const col = RGB[p.id], base = trs(p.x, p.y, p.z, 1,1,1, p.ryaw);
+  const at = (x,y,z,sx,sy,sz) => mul(base, trs(x,y,z,sx,sy,sz));
+  if (p.y > -.2 && Math.hypot(p.x,p.z) < R) draw(CYL, trs(p.x,.02,p.z, .7,.005,.7), [.2,.2,.3], .25, 1);
+  draw(CYL, at(0,0,0, PR,1.15,PR), col);
+  draw(SPH, at(0,1.15,0, PR,.45,PR), col);
+  for (const s of [-1,1]) {
+    draw(SPH, at(s*.2,1.22,-.54, .085,.11,.06), [.13,.13,.2], 1, 1);
+    draw(SPH, at(s*.2+.025,1.26,-.595, .025,.03,.015), [1,1,1], 1, 1);
+    draw(SPH, at(s*.37,1.05,-.49, .1,.06,.05), [1,.45,.55], 1, 1);
+  }
+  drawWeapon(mul(base, trs(p.shield?.35:.72, .7, p.shield?-.85:-.3)), p.w, p.swing, p.kick, p.shield);
+  const bar = trs(p.x, p.y+1.95, p.z, 1,1,1, camYaw), f = p.hp/100;
+  draw(BOX, mul(bar, trs(0,0,0, 1.06,.16,.03)), [.17,.18,.27], 1, 1);
+  if (f > 0) draw(BOX, mul(bar, trs(-(1-f)/2, 0, .03, f,.1,.03)), f > .5 ? [.3,.82,.48] : f > .25 ? [1,.75,.2] : [1,.3,.4], 1, 1);
+}
+
+function render(dt, t) {
+  const dpr = Math.min(window.devicePixelRatio||1, 1.5);
+  const W = Math.round(innerWidth*dpr), H = Math.round(innerHeight*dpr);
+  if (canvas.width !== W || canvas.height !== H) { canvas.width = W; canvas.height = H; }
+  gl.viewport(0,0,W,H);
+  gl.clearColor(...SKY, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  const age = Math.min(.1, (performance.now()-view.at)/1000), k = 1 - Math.exp(-22*dt);
+  view.players.forEach(p => {
+    const live = app.phase === 'play' && p.alive ? age : 0;
+    p.x += (p.tx + p.vx*live - p.x)*k; p.z += (p.tz + p.vz*live - p.z)*k; p.y += (p.ty - p.y)*k;
+    p.ryaw += Math.atan2(Math.sin(p.yaw-p.ryaw), Math.cos(p.yaw-p.ryaw))*k;
+    p.swing = Math.max(0, p.swing-dt); p.kick = Math.max(0, p.kick-dt);
+  });
+
+  const self = view.players.get(app.id);
+  const first = self && self.alive && app.phase !== 'menu' && app.phase !== 'lobby';
+  let eye, yaw, pitch;
+  if (first) { eye = [self.x, self.y+EYE, self.z]; yaw = me.yaw; pitch = me.pitch; self.ryaw = me.yaw; }
+  else { const a = t*.12; eye = [Math.sin(a)*31, 19, Math.cos(a)*31]; yaw = a; pitch = -.55; }
+
+  const aspect = W/H, fov = aspect < 1 ? 1.45 : 1.2, f = 1/Math.tan(fov/2), near = .1, far = 200;
+  const P = new Float32Array([f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)/(near-far),-1, 0,0,2*far*near/(near-far),0]);
+  const c = Math.cos(yaw), s = Math.sin(yaw), cp = Math.cos(pitch), sp = Math.sin(pitch);
+  const Ry = new Float32Array([c,0,s,0, 0,1,0,0, -s,0,c,0, 0,0,0,1]);
+  const Rx = new Float32Array([1,0,0,0, 0,cp,-sp,0, 0,sp,cp,0, 0,0,0,1]);
+  gl.uniformMatrix4fv(loc.P, false, P);
+  gl.uniformMatrix4fv(loc.V, false, mul(mul(Rx,Ry), trs(-eye[0],-eye[1],-eye[2])));
+
+  drawWorld();
+  view.players.forEach(p => { if ((!first || p !== self) && (p.alive || p.y > -20 && p.y < -.5)) drawPlayer(p, yaw); });
+  for (const [x,y,z,vx,vy,vz] of view.arrows) {
+    const ay = Math.atan2(-vx,-vz), ap = Math.atan2(vy, Math.hypot(vx,vz)), m = trs(x+vx*age, y+vy*age, z+vz*age, 1,1,1, ay, ap);
+    draw(BOX, mul(m, trs(0,0,0, .07,.07,.9)), [.45,.28,.18]);
+    draw(BOX, mul(m, trs(0,0,-.48, .14,.14,.16)), [.3,.33,.45]);
+    draw(BOX, mul(m, trs(0,0,.42, .2,.03,.22)), [1,1,1]);
+  }
+  for (const [x,y,z,fuse] of view.bombs) {
+    const blink = Math.sin(fuse*fuse*18) > 0;
+    draw(SPH, trs(x,y,z, .38,.38,.38), blink ? [1,.3,.3] : [.22,.22,.3]);
+    draw(BOX, trs(x,y+.44,z, .08,.18,.08), [1,.7,.2], 1, 1);
+    if (Math.hypot(x,z) < R && y > 0) draw(DISC, trs(x,.035,z, WEAPONS[2].radius,.004,WEAPONS[2].radius), [1,.25,.3], .24, 1);
+  }
+  view.fx = view.fx.filter(e => (e.t += dt) < .45);
+  for (const e of view.fx) { const r = .5 + e.t/.45*(WEAPONS[2].radius-.5);
+    draw(SPH, trs(e.x,e.y,e.z, r,r,r), [1,.62,.2], .7*(1-e.t/.45), 1); }
+
+  if (first) { // 손에 든 무기
+    gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.uniformMatrix4fv(loc.V, false, trs(0,0,0));
+    const side = Math.min(.55, aspect*.34);
+    drawWeapon(trs(self.shield ? .35 : side, self.shield ? -.66 : -.45, -.95, .75,.75,.75), me.w, self.swing, self.kick, self.shield);
+  }
+}
+
+/* ───────── HUD ───────── */
+$('slots').innerHTML = WEAPONS.map((w,i) => `<div class="slot" data-w="${i}">${w.name}<small>${i+1}</small><i></i></div>`).join('');
+const slots = [...document.querySelectorAll('.slot')];
+function updateHud(dt) {
+  if (app.phase !== 'play' && app.phase !== 'result') return;
+  const self = view.players.get(app.id);
+  const hp = self ? self.hp : 0;
+  $('hpfill').style.width = hp + '%';
+  $('hpfill').style.background = hp > 50 ? '#4cd27a' : hp > 25 ? '#ffbf33' : '#ff4d66';
+  $('hptext').textContent = 'HP ' + hp;
+  slots.forEach((el,i) => {
+    el.classList.toggle('sel', me.w === i);
+    el.lastChild.style.height = (self && self.cd ? self.cd[i]/WEAPONS[i].cd*100 : 0) + '%';
+  });
+  const list = [...view.players.values()].map(p =>
+    `<div style="opacity:${p.alive?1:.4}"><span class="dot" style="background:${HEX[p.id]}"></span>${NAMES[p.id]}${p.id===app.id?'(나)':''} ${p.alive?p.hp:'탈락'}</div>`).join('');
+  if ($('list').dataset.v !== list) { $('list').innerHTML = list; $('list').dataset.v = list; }
+  feedT -= dt; flashT = Math.max(0, flashT-dt); hitT -= dt;
+  if (feedT <= 0) $('feed').textContent = '';
+  $('flash').style.opacity = flashT*2;
+  const msg = $('msg');
+  let text = '';
+  if (app.phase === 'play') {
+    if (view.countdown > 0) text = Math.ceil(view.countdown);
+    else if (!self) text = '관전 중';
+    else if (!self.alive) text = '탈락! 관전 중';
+    else if (hitT > 0) text = hitText;
+  }
+  msg.textContent = text;
+  msg.style.fontSize = hitT > 0 && view.countdown <= 0 && self && self.alive ? '20px' : '';
+  $('cross').style.display = self && self.alive ? '' : 'none';
+}
+
+let lastFrame = performance.now();
+function frame(now) {
+  const dt = Math.min(.05, Math.max(0, (now-lastFrame)/1000)); lastFrame = now;
+  if (gl) render(dt, now/1000);
+  updateHud(dt);
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* ───────── 입력: PC ───────── */
+const keys = new Set();
+let lockFailed = false, lockedOnce = false, mouseDown = false;
+const lockError = () => { if (!lockedOnce) lockFailed = true; };
+document.addEventListener('pointerlockchange', () => { if (document.pointerLockElement) { lockedOnce = true; lockFailed = false; } else me.held = false; });
+function keyAxes() {
+  me.f = (keys.has('KeyW')||keys.has('ArrowUp')?1:0) - (keys.has('KeyS')||keys.has('ArrowDown')?1:0);
+  me.r = (keys.has('KeyD')||keys.has('ArrowRight')?1:0) - (keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
+}
+addEventListener('keydown', e => {
+  if (e.target.tagName === 'INPUT') { if (e.key === 'Enter') enterRoom(); return; }
+  const n = /^(Digit|Numpad)([1-4])$/.exec(e.code);
+  if (n) me.w = n[2]-1;
+  if (/^(Key[WASD]|Arrow)/.test(e.code)) { keys.add(e.code); keyAxes(); e.preventDefault(); }
+});
+addEventListener('keyup', e => { keys.delete(e.code); keyAxes(); });
+addEventListener('blur', () => { keys.clear(); keyAxes(); me.held = false; mouseDown = false; });
+function look(dx, dy, sens) { me.yaw -= dx*sens; me.pitch = clamp(me.pitch - dy*sens, -1.45, 1.45); }
+function press() { me.held = true; me.clicks++; }
+canvas.addEventListener('mousedown', e => {
+  if (e.button !== 0 || app.phase !== 'play') return;
+  mouseDown = true;
+  if (!document.pointerLockElement && !lockFailed) {
+    try { const r = canvas.requestPointerLock(); if (r && r.catch) r.catch(lockError); }
+    catch (err) { lockError(); }
+    return;
+  }
+  press();
+});
+addEventListener('mouseup', e => { if (e.button === 0) { mouseDown = false; me.held = false; } });
+addEventListener('mousemove', e => {
+  if (document.pointerLockElement === canvas || (lockFailed && mouseDown)) look(e.movementX, e.movementY, .0025);
+});
+document.addEventListener('pointerlockerror', lockError);
+addEventListener('contextmenu', e => e.preventDefault());
+addEventListener('wheel', e => { if (app.phase === 'play') me.w = (me.w + (e.deltaY > 0 ? 1 : 3)) % 4; }, {passive:true});
+
+/* ───────── 입력: 터치 ───────── */
+function touchMode() { document.body.classList.add('touch'); }
+if (matchMedia('(pointer: coarse)').matches) touchMode();
+let stickId = null, lookId = null, sx = 0, sy = 0, lx = 0, ly = 0, atkId = null, ax = 0, ay = 0;
+canvas.addEventListener('pointerdown', e => {
+  if (e.pointerType === 'mouse') return;
+  e.preventDefault(); touchMode();
+  if (e.clientX < innerWidth*.45 && stickId === null) {
+    stickId = e.pointerId; sx = e.clientX; sy = e.clientY;
+    for (const id of ['stick','knob']) Object.assign($(id).style, {display:'block', left:sx+'px', top:sy+'px'});
+  } else if (lookId === null) { lookId = e.pointerId; lx = e.clientX; ly = e.clientY; }
+});
+$('atk').addEventListener('pointerdown', e => { e.preventDefault(); atkId = e.pointerId; ax = e.clientX; ay = e.clientY; press(); $('atk').setPointerCapture(e.pointerId); });
+addEventListener('pointermove', e => {
+  if (e.pointerId === stickId) {
+    let dx = e.clientX-sx, dy = e.clientY-sy; const l = Math.hypot(dx,dy), m = 50;
+    if (l > m) { dx *= m/l; dy *= m/l; }
+    me.r = dx/m; me.f = -dy/m;
+    $('knob').style.left = sx+dx+'px'; $('knob').style.top = sy+dy+'px';
+  } else if (e.pointerId === lookId) { look(e.clientX-lx, e.clientY-ly, .006); lx = e.clientX; ly = e.clientY; }
+  else if (e.pointerId === atkId) { look(e.clientX-ax, e.clientY-ay, .006); ax = e.clientX; ay = e.clientY; }
+});
+function pointerEnd(e) {
+  if (e.pointerId === stickId) { stickId = null; me.f = me.r = 0; $('stick').style.display = $('knob').style.display = 'none'; }
+  if (e.pointerId === lookId) lookId = null;
+  if (e.pointerId === atkId) { atkId = null; me.held = false; }
+}
+addEventListener('pointerup', pointerEnd);
+addEventListener('pointercancel', pointerEnd);
+slots.forEach(el => el.addEventListener('pointerdown', e => { e.preventDefault(); me.w = +el.dataset.w; }));
+
+/* ───────── 버튼 ───────── */
+function solo(n) {
+  if (app.mode || app.room) toMenu();
+  app.mode = 'solo'; app.id = 0; app.bots = [1,2,3].slice(0,n); app.totals = {}; app.round = 0;
+  startRound();
+}
+$('bSolo1').onclick = () => solo(1);
+$('bSolo3').onclick = () => solo(3);
+$('bHost').onclick = () => { if (!app.mode) createRoom(); };
+$('bJoin').onclick = () => enterRoom();
+$('bStart').onclick = () => startRound();
+$('bNext').onclick = () => {
+  if (app.mode === 'host' && app.members.length < 2) { app.totals = {}; app.round = 0; show('lobby'); lobbyChanged(); }
+  else startRound();
+};
+function quit() { if (app.mode === 'guest' && app.server) app.server.send({t:'bye'}); setTimeout(() => toMenu(), 30); }
+$('bQuit').onclick = $('bQuit2').onclick = $('leave').onclick = quit;
+addEventListener('pagehide', () => { if (app.mode === 'guest' && app.server) app.server.send({t:'bye'}); });
+
+/* claude.ai 링크 안에서는 기기 간 연결(WebRTC)이 막혀 있음 */
+if (window.claude) {
+  $('bHost').disabled = $('bJoin').disabled = $('inCode').disabled = true;
+  $('err').textContent = '이 링크는 봇 연습 전용이에요. 2기기 대전은 HTML 파일을 웹에 올려서 하세요.';
+}
+window.__ko = {app, me, view:() => view};
+</script>
+</body>
+</html>
