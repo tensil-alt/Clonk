@@ -543,7 +543,7 @@ select{font:inherit;font-size:14px;font-weight:700;border:2px solid #cfd3ec;bord
       <div id="outfits" role="group" aria-label="스킨 선택"></div>
     </div>
     <button class="skill-summary" data-open-skill><span><small>내 스킬</small><b data-skill-summary></b></span><i>›</i></button>
-    <button class="primary-action" id="bProfileDone">완료</button><button id="openStats" class="sub" hidden>관리자 · 경기 기록</button>
+    <button class="primary-action" id="bProfileDone">완료</button>
   </section>
   <section class="menuPage" data-page="settings" hidden>
     <div class="menu-head"><button class="back" data-menu-page="home" aria-label="뒤로">‹</button><h1>설정</h1></div>
@@ -1733,7 +1733,7 @@ function drawAccount(){
   loadSkin();
   const active=!!account;
   $('loginOpen').hidden=active;
-  $('logout').hidden=!active;$('openStats').hidden=!active;
+  $('logout').hidden=!active;
   $('accountBar').classList.toggle('active',active);
   $('accountName').textContent=active?account.name:'게스트';
   $('nicknameLabel').textContent=active?'닉네임 · 로그인 아이디로 고정':'닉네임 (최대 12자)';
@@ -1823,7 +1823,7 @@ $('accountForm').onsubmit=async e=>{
       created=true;
     }
     const data=await accountPost('/functions/v1/clonk-register',{action:'login',id,password});
-    useSession(data,id);setMenuPage('home');if(location.hash==='#admin')$('openStats').click();
+    useSession(data,id);setMenuPage('home');syncAdminRoute();
     $('accountNotice').textContent=create?'가입 완료! 아이디가 닉네임으로 설정됐어요.':'로그인했어요.';
   }catch(ex){
     err.textContent=ex.message;
@@ -4491,18 +4491,29 @@ function closeStats(){
   $('statBody').hidden=true;$('verifyStats').hidden=false;
   $('stats').close();
 }
-$('closeStatsBtn').onclick=closeStats;
-$('stats').oncancel=e=>{e.preventDefault();closeStats()};
+function leaveAdmin(){
+  closeStats();
+  if(location.hash==='#admin')history.replaceState(history.state,'',location.pathname+location.search);
+}
+$('closeStatsBtn').onclick=leaveAdmin;
+$('stats').oncancel=e=>{e.preventDefault();leaveAdmin()};
 addEventListener('pagehide',closeStats);
-$('openStats').onclick=()=>{
-  if(!account||app.mode)return;
+function syncAdminRoute(){
+  if(location.hash!=='#admin'){
+    if($('stats').open)closeStats();
+    return;
+  }
+  if(!account||app.mode||$('stats').open)return;
   $('issueSQL').textContent="select clonk_private.admin_code('"+account.name+"');";
   $('verifyName').textContent=account.name+' · 관리자 인증';
   $('stats').showModal();
-};
+}
+addEventListener('hashchange',syncAdminRoute);
 const adminRPC=(token,exchange)=>accountPost('/rest/v1/rpc/clonk_admin',{token_in:token,exchange},account.token);
 $('verifyStats').onsubmit=async e=>{
-  e.preventDefault();const seq=++statsRequest;
+  e.preventDefault();
+  if(location.hash!=='#admin'||!account||!$('stats').open)return;
+  const seq=++statsRequest;
   const otp=$('otpInput').value.trim();$('otpInput').value='';$('statsMsg').textContent='확인 중…';
   try{
     const d=await adminRPC(otp,true);
@@ -4515,7 +4526,7 @@ $('verifyStats').onsubmit=async e=>{
   }catch{if(seq===statsRequest)$('statsMsg').textContent='인증 실패 · 계정과 코드 유효 시간, 연결 상태를 확인하세요.'}
 };
 async function pullStats(){
-  if(!adminSession||!account)return;
+  if(location.hash!=='#admin'||!$('stats').open||!adminSession||!account)return;
   const seq=++statsRequest;
   try{
     const data=await adminRPC(adminSession,false);
